@@ -169,6 +169,8 @@ Expose to the internet (e.g. for DottedSign callback):
 npx localtunnel --port 5678
 ```
 
+Set `WEBHOOK_SECRET` (32+ chars) in `.env` first, and register the webhook URL as `https://<tunnel>/webhook?token=<WEBHOOK_SECRET>`. Requests without the correct token get 401 (except the `/` health check).
+
 Supported events: `task.completed`, `task.declined`, `task.expired`, `task.voided`, `stage.signed`, `stage.declined`.
 
 ---

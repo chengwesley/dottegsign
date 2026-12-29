@@ -14,13 +14,14 @@ setup:
 
 DottedSign 後台設定：
   1. 登入 DottedSign → 設定 → Webhook
-  2. 填入 Webhook URL（如 https://xxx.loca.lt/webhook）
+  2. 填入 Webhook URL（如 https://xxx.loca.lt/webhook?token=<WEBHOOK_SECRET>）
   3. 選擇要接收的事件類型
 """
 
 import os
 import sys
 import json
+import hmac
 import argparse
 from datetime import datetime
 
@@ -30,10 +31,28 @@ except ImportError:
     print("❌ 請先安裝 Flask: pip install flask")
     sys.exit(1)
 
+from dotenv import load_dotenv
+
+load_dotenv()
 sys.path.insert(0, os.path.dirname(__file__))
 from webhook_handlers import dispatch_event
 
 app = Flask(__name__)
+
+# Shared secret required on every endpoint except health check.
+# Behind localtunnel all requests come from 127.0.0.1, so IP checks are useless.
+WEBHOOK_SECRET = os.environ.get("WEBHOOK_SECRET", "")
+
+
+def authorized():
+    token = request.args.get("token") or request.headers.get("X-Webhook-Token", "")
+    return bool(WEBHOOK_SECRET) and hmac.compare_digest(token, WEBHOOK_SECRET)
+
+
+@app.before_request
+def require_token():
+    if request.path != "/" and not authorized():
+        return jsonify({"error": "Unauthorized"}), 401
 
 
 @app.route("/", methods=["GET"])
@@ -100,14 +119,19 @@ def list_events():
 def main():
     parser = argparse.ArgumentParser(description="DottedSign Webhook 伺服器")
     parser.add_argument("--port", type=int, default=5678, help="監聽埠號 (預設: 5678)")
-    parser.add_argument("--host", default="0.0.0.0", help="監聽地址 (預設: 0.0.0.0)")
+    parser.add_argument("--host", default="127.0.0.1", help="監聽地址 (預設: 127.0.0.1)")
     parser.add_argument("--debug", action="store_true", help="啟用 Flask debug 模式")
     args = parser.parse_args()
+
+    if len(WEBHOOK_SECRET) < 32:
+        print("❌ 請先在 .env 設定 WEBHOOK_SECRET（至少 32 字元），例如：")
+        print("   python3 -c \"import secrets; print(secrets.token_urlsafe(32))\"")
+        sys.exit(1)
 
     print("╔══════════════════════════════════════════════════════════════╗")
     print("║   🔔 DottedSign Webhook 伺服器                              ║")
     print("╚══════════════════════════════════════════════════════════════╝")
-    print(f"  📡 監聽: http://{args.host}:{args.port}/webhook")
+    print(f"  📡 監聽: http://{args.host}:{args.port}/webhook?token=<WEBHOOK_SECRET>")
     print(f"  🏥 健康檢查: http://{args.host}:{args.port}/")
     print(f"  🧪 測試: http://{args.host}:{args.port}/webhook/test")
     print(f"  📋 事件日誌: http://{args.host}:{args.port}/events")

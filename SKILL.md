@@ -169,6 +169,8 @@ python3 .agent/skills/dottedsign_automation/scripts/webhook_server.py --port 567
 # 搭配 localtunnel 暴露至公網
 npx localtunnel --port 5678
 ```
+啟動前須在 `.env` 設定 `WEBHOOK_SECRET`（至少 32 字元），DottedSign 後台的 Webhook URL 填 `https://<tunnel>/webhook?token=<WEBHOOK_SECRET>`；沒帶正確 token 的請求一律回 401（`/` 健康檢查除外）。
+
 支援事件：`task.completed`（自動下載歸檔）、`task.declined`（記錄拒簽）、`task.expired`（自動催簽）、`task.voided`。
 
 ---
